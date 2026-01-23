@@ -1,0 +1,284 @@
+############################################################
+## RNA-seq differential expression analysis (Blood samples)
+## WT and DKO mice – Toxoplasma gondii infection
+## University of Bern – Bioinformatics course
+############################################################
+
+############################
+## 1. Load required packages
+############################
+
+library(DESeq2)
+library(clusterProfiler)
+library(org.Mm.eg.db)
+library(pheatmap)
+
+############################
+## 2. Load count matrix
+############################
+
+# FeatureCounts output
+counts <- read.table(
+  "C:/Users/singh/OneDrive/Desktop/Fribourg swiss/Courses/RNA-SEQUENCING/count.txt",
+  header = TRUE,
+  row.names = 1
+)
+
+# Keep only count columns (remove annotation columns)
+counts <- counts[, grep("^X", colnames(counts))]
+
+# Clean column names (keep SRR IDs only)
+colnames(counts) <- gsub(".*SRR", "SRR", colnames(counts))
+colnames(counts) <- gsub("_sorted.bam", "", colnames(counts))
+
+# Convert to integer matrix
+counts <- as.matrix(counts)
+mode(counts) <- "integer"
+
+############################
+## 3. Define samples & metadata
+############################
+
+# Wild-type samples
+wt_samples <- c(
+  "SRR7821949","SRR7821950","SRR7821951","SRR7821952","SRR7821953",
+  "SRR7821968","SRR7821969","SRR7821970"
+)
+
+# DKO samples
+dko_samples <- c(
+  "SRR7821954","SRR7821955","SRR7821956","SRR7821957",
+  "SRR7821971","SRR7821972","SRR7821973"
+)
+
+############################
+## 4. WT differential expression
+############################
+
+counts_wt <- counts[, wt_samples]
+
+colData_wt <- data.frame(
+  row.names = wt_samples,
+  condition = factor(
+    c(rep("infected", 5), rep("control", 3)),
+    levels = c("control", "infected")
+  )
+)
+
+# Filter low-count genes
+keep <- rowSums(counts_wt >= 10) >= 2
+counts_wt <- counts_wt[keep, ]
+
+dds_wt <- DESeqDataSetFromMatrix(
+  countData = counts_wt,
+  colData   = colData_wt,
+  design    = ~ condition
+)
+
+dds_wt <- DESeq(dds_wt)
+res_WT <- results(dds_wt, contrast = c("condition","infected","control"))
+
+############################
+## 5. DKO differential expression
+############################
+
+counts_dko <- counts[, dko_samples]
+
+colData_dko <- data.frame(
+  row.names = dko_samples,
+  condition = factor(
+    c(rep("infected", 4), rep("control", 3)),
+    levels = c("control", "infected")
+  )
+)
+
+keep <- rowSums(counts_dko >= 10) >= 2
+counts_dko <- counts_dko[keep, ]
+
+dds_dko <- DESeqDataSetFromMatrix(
+  countData = counts_dko,
+  colData   = colData_dko,
+  design    = ~ condition
+)
+
+dds_dko <- DESeq(dds_dko)
+res_DKO <- results(dds_dko, contrast = c("condition","infected","control"))
+
+############################
+## 6. WT vs DKO (infected)
+############################
+
+infected_samples <- c(
+  wt_samples[1:5],
+  dko_samples[1:4]
+)
+
+counts_inf <- counts[, infected_samples]
+
+colData_inf <- data.frame(
+  row.names = infected_samples,
+  genotype = factor(
+    c(rep("WT",5), rep("DKO",4)),
+    levels = c("WT","DKO")
+  )
+)
+
+keep <- rowSums(counts_inf >= 10) >= 2
+counts_inf <- counts_inf[keep, ]
+
+dds_inf <- DESeqDataSetFromMatrix(
+  countData = counts_inf,
+  colData   = colData_inf,
+  design    = ~ genotype
+)
+
+dds_inf <- DESeq(dds_inf)
+res_WT_vs_DKO <- results(dds_inf, contrast = c("genotype","WT","DKO"))
+
+############################
+## 7. DEG summary function
+############################
+
+count_DE <- function(res) {
+  sig <- !is.na(res$padj) & res$padj < 0.05
+  c(
+    DE   = sum(sig),
+    Up   = sum(res$log2FoldChange > 0 & sig, na.rm = TRUE),
+    Down = sum(res$log2FoldChange < 0 & sig, na.rm = TRUE)
+  )
+}
+
+count_DE(res_WT)
+count_DE(res_DKO)
+count_DE(res_WT_vs_DKO)
+
+############################
+## 8. PCA (base R, stable)
+############################
+
+vsd_wt <- vst(dds_wt, blind = TRUE)
+mat <- assay(vsd_wt)
+
+pca <- prcomp(t(mat))
+percentVar <- round(100 * (pca$sdev^2 / sum(pca$sdev^2)))
+
+condition <- colData(dds_wt)$condition
+cols <- ifelse(condition == "infected", "red", "blue")
+
+png("PCA_WT_blood.png", width = 800, height = 600)
+plot(
+  pca$x[,1], pca$x[,2],
+  col = cols,
+  pch = 19,
+  xlab = paste0("PC1: ", percentVar[1], "% variance"),
+  ylab = paste0("PC2: ", percentVar[2], "% variance"),
+  main = "PCA — WT blood samples"
+)
+legend("topright", legend = levels(condition), col = c("blue","red"), pch = 19)
+dev.off()
+
+############################
+## 9. Heatmap (top 100 variable genes)
+############################
+
+gene_vars <- apply(mat, 1, var)
+top_genes <- names(sort(gene_vars, decreasing = TRUE))[1:100]
+mat_top <- mat[top_genes, ]
+
+annotation_col <- data.frame(condition = condition)
+rownames(annotation_col) <- colnames(mat_top)
+
+png("Heatmap_top100_variable_genes_WT_blood.png", width = 1000, height = 1200)
+pheatmap(
+  mat_top,
+  scale = "row",
+  annotation_col = annotation_col,
+  show_rownames = FALSE
+)
+dev.off()
+
+############################
+## 10. Volcano plots (base R)
+############################
+
+make_volcano <- function(res, filename, title) {
+  sig <- !is.na(res$padj) & res$padj < 0.05
+
+  png(filename, width = 800, height = 700)
+  plot(
+    res$log2FoldChange,
+    -log10(res$padj),
+    pch = 20,
+    col = ifelse(sig & res$log2FoldChange > 0, "red",
+           ifelse(sig & res$log2FoldChange < 0, "blue", "grey")),
+    xlab = "log2 Fold Change",
+    ylab = "-log10 adjusted p-value",
+    main = title
+  )
+  abline(h = -log10(0.05), lty = 2)
+  abline(v = c(-1,1), lty = 2)
+  dev.off()
+}
+
+make_volcano(res_WT,
+  "Volcano_WT_blood_infected_vs_control.png",
+  "Volcano — WT blood infected vs control")
+
+make_volcano(res_DKO,
+  "Volcano_DKO_blood_infected_vs_control.png",
+  "Volcano — DKO blood infected vs control")
+
+make_volcano(res_WT_vs_DKO,
+  "Volcano_WT_vs_DKO_blood_infected.png",
+  "Volcano — WT vs DKO blood (infected)")
+
+############################
+## 11. GO enrichment (WT)
+############################
+
+sig_WT <- res_WT[!is.na(res_WT$padj) & res_WT$padj < 0.05, ]
+
+ego_BP <- enrichGO(
+  gene          = rownames(sig_WT),
+  universe      = rownames(res_WT),
+  OrgDb         = org.Mm.eg.db,
+  keyType       = "ENSEMBL",
+  ont           = "BP",
+  pAdjustMethod = "BH",
+  pvalueCutoff  = 0.05,
+  readable      = TRUE
+)
+
+go_df <- ego_BP@result
+go_top <- go_df[order(go_df$p.adjust), ][1:10, ]
+
+counts_go <- go_top$Count
+names(counts_go) <- go_top$Description
+
+png("GO_BP_WT_blood_infected_vs_control.png", width = 1000, height = 700)
+par(mar = c(5, 18, 4, 2))
+barplot(
+  counts_go,
+  horiz = TRUE,
+  las = 1,
+  col = "steelblue",
+  main = "GO Biological Process — WT blood infected vs control",
+  xlab = "Gene count"
+)
+dev.off()
+
+############################
+## 12. Save objects
+############################
+
+save(
+  res_WT,
+  res_DKO,
+  res_WT_vs_DKO,
+  ego_BP,
+  file = "RNAseq_blood_objects.RData"
+)
+
+############################################################
+## END OF SCRIPT
+############################################################
