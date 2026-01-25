@@ -1,0 +1,47 @@
+This directory contains the processed gene-level count matrix used for downstream RNA-seq analysis of mouse blood samples.
+
+
+
+This file contains raw read counts per gene generated from aligned RNA-seq data using featureCounts. The matrix was cleaned and formatted to be directly compatible with DESeq2.
+
+Data origin
+
+RNA-seq reads were aligned to the Mus musculus reference genome (GRCm39) using HISAT2
+
+Gene-level quantification was performed using featureCounts
+
+All upstream steps (QC, alignment, counting) were executed on the University of Bern bioinformatics cluster
+
+Data processing steps
+
+The original featureCounts output was processed as follows:
+
+Removed annotation columns (Chr, Start, End, Strand, Length)
+
+Simplified sample column names to SRR accession IDs
+
+Set Ensembl gene IDs as row names
+
+Converted counts to integer format required by DESeq2
+
+No normalization or filtering was applied at this stage.
+
+File structure
+
+Rows: Ensembl gene IDs (e.g. ENSMUSG00000000001)
+
+Columns: RNA-seq samples (SRR accessions)
+
+Values: Raw read counts (integers)
+
+Usage in analysis
+
+This count matrix is used as input for:
+
+Differential expression analysis with DESeq2
+
+Exploratory data analysis (PCA, heatmaps)
+
+Visualization (volcano plots)
+
+Functional enrichment analysis (Gene Ontology)
