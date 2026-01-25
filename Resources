@@ -1,0 +1,14 @@
+Resources
+
+This directory contains external reference materials that were used to guide the design and execution of the RNA-seq analysis workflow. The files stored here were not generated as part of the analysis pipeline but served as methodological and organizational references throughout the project.
+
+Contents
+
+DEAnalysisWorkflow.html
+Official RNA-seq differential expression analysis workflow provided by the university. This document describes recommended analysis steps, quality control strategies, and reporting guidelines, and was used as a reference when planning and implementing the analysis pipeline in this repository.
+
+Notes
+
+Files in this directory are provided for reference purposes only.
+
+The analysis scripts in this repository broadly follow the structure and recommendations outlined in the workflow document, while incorporating project-specific adaptations where appropriate.
