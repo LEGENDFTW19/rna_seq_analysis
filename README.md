@@ -29,16 +29,6 @@ Replicates: 3–5 biological replicates per condition
 
 The dataset is a subset of samples originally published by Singhania et al. (2019).
 
-Repository Structure
-rna_seq_analysis/
-├── Scripts/                  # R scripts for downstream analysis
-├── PCA_WT_blood.png          # PCA plot (WT blood samples)
-├── heatmap.jpeg              # Heatmap of top variable genes
-├── Volcano_*.png             # Volcano plots for DE comparisons
-├── counts.text               # Gene-level count matrix
-├── multiqc_report.html       # QC summary from MultiQC
-└── README.md                 # Project overview
-
 Analysis Workflow
 
 Quality Control
