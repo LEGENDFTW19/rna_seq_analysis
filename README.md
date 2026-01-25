@@ -57,6 +57,8 @@ Gene Ontology (Biological Process) enrichment was conducted using clusterProfile
 
 Key Results
 
+fastqc results
+
 WT blood samples show strong transcriptional separation between infected and control conditions.
 
 Infection induces widespread differential expression of immune-related genes in WT mice.
@@ -68,6 +70,8 @@ Direct comparison between infected WT and infected DKO samples reveals pronounce
 GO enrichment highlights immune effector processes, leukocyte-mediated immunity, and inflammatory responses in WT blood samples.
 
 Scripts
+
+fastqc
 
 All downstream analyses were performed in R.
 The Scripts/ directory contains commented R scripts for:
